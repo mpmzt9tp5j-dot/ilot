@@ -158,13 +158,19 @@ dialog::backdrop { background: rgba(4,28,32,.5); }
 #toast button { min-height: 44px; padding: 0 14px; color: #ffcd63; font-weight: 700; } [data-onglet=ile] #toast { bottom: calc(var(--carte-h, 250px) + 8px); }
 #toast span { padding: 8px 12px 8px 0; }
 
+/* ---- à la souris, rien ne doit dépendre d'un glissement du doigt ---- */
+@media (min-width: 900px), (hover: hover) and (pointer: fine) {
+  .filtres { flex-wrap: wrap; }
+  .vite { scrollbar-width: thin; padding-bottom: 6px; } .vite::-webkit-scrollbar { display: block; height: 8px; }
+}
+
 /* ---- petits écrans, puis ordinateur ---- */
 @media (max-height: 600px) { .bord { padding: 10px 0; } .vite { margin-top: 9px !important; } .puce { min-height: 44px; } }
 @media (min-width: 900px) {
   #scene { width: calc(100% - 440px); } main { left: auto; width: 440px; background: var(--fond); }
   #onglets { left: auto; width: 440px; } #toast { left: calc(100% - 220px); max-width: 416px; }
   [data-onglet=ile] #toast { bottom: calc(var(--nav) + 14px); }
-  #ile { padding: 18px 16px; } .entete, .bord { position: static; } .bord { margin-top: 14px; } .verre { background: var(--carte); }
+  #ile { padding: 18px 16px calc(var(--nav) + 28px); overflow-y: auto; pointer-events: auto; } .entete, .bord { position: static; } .bord { margin-top: 14px; } .verre { background: var(--carte); }
   .vite { flex-direction: column; } .puce { max-width: none; } .puce .n { margin-left: auto; }
   dialog { border-radius: 28px; inset: 0; margin: auto; height: fit-content; }
 }
