@@ -174,7 +174,7 @@ function vSuivi() {
 function majIle(pop) { const s = sante(), o = dort(); Ile.maj({ stade: stade(), stats: qualites(), obj: { ...S.objets }, dort: o, sick: o ? 1 : Math.max(0, (45 - s) / 45) }, pop); }
 const VUES = { ile: vIle, actions: vActions, boutique: vBoutique, suivi: vSuivi };
 function dessine() {
-  const R = `#${onglet} :is(.vite,.filtres)`, x = $(R)?.scrollLeft || 0; VUES[onglet](); if ($(R)) $(R).scrollLeft = x; majIle();
+  const R = `#${onglet} :is(.vite,.filtres)`, x = $(R)?.scrollLeft || 0, y = $(R)?.scrollTop || 0; VUES[onglet](); $(R)?.scrollTo(x, y); majIle();
   if (onglet === 'ile' && innerWidth < 900) { const b = $('.bord').getBoundingClientRect(), e = $('.entete').getBoundingClientRect(); Ile.cadre(e.bottom, innerHeight - b.top); document.body.style.setProperty('--carte-h', innerHeight - b.top + 'px'); } else Ile.cadre(0, 0);
 }
 function aller(o) {

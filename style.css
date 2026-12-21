@@ -161,7 +161,10 @@ dialog::backdrop { background: rgba(4,28,32,.5); }
 /* ---- à la souris, rien ne doit dépendre d'un glissement du doigt ---- */
 @media (min-width: 900px), (hover: hover) and (pointer: fine) {
   .filtres { flex-wrap: wrap; }
-  .vite { scrollbar-width: thin; padding-bottom: 6px; } .vite::-webkit-scrollbar { display: block; height: 8px; }
+}
+/* fenêtre étroite à la souris : les raccourcis passent à la ligne et défilent à la molette (2 rangées et demie visibles) */
+@media (max-width: 899.98px) and (hover: hover) and (pointer: fine) {
+  .vite { flex-wrap: wrap; overflow: hidden auto; max-height: 131px; scrollbar-width: thin; } .vite::-webkit-scrollbar { display: block; width: 8px; }
 }
 
 /* ---- petits écrans, puis ordinateur ---- */
