@@ -1,0 +1,16 @@
+{
+  "name": "Îlot",
+  "short_name": "Îlot",
+  "description": "Tes bonnes actions font vivre une petite île.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a8fa0",
+  "theme_color": "#1a8fa0",
+  "icons": [
+    { "src": "icones/icone-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

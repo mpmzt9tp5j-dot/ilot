@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Îlot</title>
+<meta name="description" content="Tes bonnes actions font vivre une petite île.">
+<meta name="theme-color" content="#1a8fa0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Îlot">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" type="image/png" href="icones/icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-onglet="ile">
+<canvas id="scene" role="img" aria-label="Ton île en 3D. Fais glisser pour tourner autour."></canvas>
+<div id="bulle" hidden></div>
+<main>
+  <section id="ile" class="ecran"></section>
+  <section id="actions" class="ecran" hidden></section>
+  <section id="boutique" class="ecran" hidden></section>
+  <section id="suivi" class="ecran" hidden></section>
+</main>
+<nav id="onglets" aria-label="Navigation"></nav>
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<dialog id="feuille" aria-labelledby="feuille-titre"></dialog>
+<input id="fichier" type="file" accept=".json,application/json" hidden>
+<script src="objets.js"></script>
+<script src="ile.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
