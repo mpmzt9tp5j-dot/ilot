@@ -136,6 +136,9 @@ dialog::backdrop { background: rgba(4,28,32,.5); }
 .choix { display: flex; flex-wrap: wrap; gap: 8px; }
 .choix button { min-height: 44px; padding: 0 14px; border-radius: 14px; background: var(--carte); font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; box-shadow: inset 0 0 0 1px var(--trait); }
 .choix button[aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--lagon); background: var(--teinte); }
+.filtres { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 18px; padding: 0 16px; scrollbar-width: none; }
+.filtres::-webkit-scrollbar { display: none; }
+.filtres button { flex: none; } .filtres .n { color: var(--doux); }
 .pas { display: flex; align-items: center; gap: 10px; }
 .pas button { width: 50px; height: 50px; border-radius: 15px; background: var(--teinte); color: var(--lagon); font-size: 25px; font-weight: 600; flex: none; }
 .pas input { text-align: center; font: 700 22px var(--rond); }

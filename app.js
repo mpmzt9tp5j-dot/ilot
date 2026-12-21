@@ -48,7 +48,7 @@ function propre(o) {
     poids: L(o.poids).filter(p => p && J(p.d)).map(p => ({ d: p.d, kg: N(p.kg, 0, 20, 400), p: N(p.p, 0) })).sort((a, b) => a.d < b.d ? -1 : 1),
     objets: Object.fromEntries(OBJETS.filter(x => o.objets && o.objets[x.id] > 0).map(x => [x.id, Math.floor(N(o.objets[x.id], 1, 1, 999))])) };
 }
-let S, onglet = 'ile', illisible = false;
+let S, onglet = 'ile', filtre = 'tout', illisible = false;
 try { const b = localStorage.getItem(CLE); S = b ? propre(JSON.parse(b)) : neuf(); } catch (e) { S = neuf(); illisible = !!localStorage.getItem(CLE); if (illisible) localStorage.setItem(CLE + '-abimee', localStorage.getItem(CLE)); }
 function garde() { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) { toast('Enregistrement impossible : la mémoire de l’appareil est pleine.'); } }
 
@@ -121,8 +121,9 @@ function phrase() {
   if (p < S.mini) return stade() ? `Encore ${S.mini - p} points pour nourrir ${n}` : `Encore ${S.mini - p} points pour faire éclore l’œuf`;
   return p < S.but ? `${n} a mangé. Encore ${S.but - p} points pour l’objectif` : 'Objectif du jour atteint';
 }
+const parDomaine = l => Object.keys(CATS).flatMap(k => l.filter(a => a.cat === k));
 function vIle() {
-  const p = auj(), s = sante(), reste = S.actions.filter(a => a.rythme === 'multi' || !faites(a)), m = Math.max(S.but, S.mini);
+  const p = auj(), s = sante(), reste = parDomaine(S.actions.filter(a => a.rythme === 'multi' || !faites(a))), m = Math.max(S.but, S.mini);
   $('#ile').innerHTML = `<div class="entete"><button class="identite verre" data-do="fiche"><b>${esc(nom())}</b><span>${nomStade(stade())}${dort() ? ' · endormi' : S.pause ? ' · en pause' : ''}</span></button>
     <button class="bourse verre n" data-do="aller" data-v="boutique" aria-label="${nb(S.points)} points, ouvrir la boutique">${piece}${nb(S.points)}</button>
     <button class="verre rond" data-do="reglages" aria-label="Réglages">${svg(IC.regl)}</button></div>
@@ -133,13 +134,16 @@ function vIle() {
       : `<button class="gros pale" style="width:calc(100% - 32px);margin-top:12px" data-do="editer">${svg(IC.plus, 20)}${S.actions.length ? 'Ajouter une action' : 'Créer ma première action'}</button>`}</div>`;
 }
 function vActions() {
-  const rang = a => a.rythme !== 'multi' && faites(a) ? 1 : 0, l = [...S.actions].sort((a, b) => rang(a) - rang(b));
+  const cats = Object.keys(CATS).filter(k => S.actions.some(a => a.cat === k)); if (!cats.includes(filtre)) filtre = 'tout';
+  const rang = a => a.rythme !== 'multi' && faites(a) ? 1 : 0, l = parDomaine(S.actions).filter(a => filtre === 'tout' || a.cat === filtre), aFaire = l.filter(a => !rang(a));
   const ligne = a => { const f = faites(a), multi = a.rythme === 'multi';
     return `<div class="action ${f ? 'fait' : ''}" style="--c:var(${CATS[a.cat][1]})"><button class="faire" data-do="faire" data-v="${a.id}" ${multi ? '' : `aria-pressed="${!!f}"`}><span class="coche">${f ? (multi ? `<span class="n">${f}</span>` : svg(IC.ok, 20)) : svg(IC[a.cat], 17)}</span><span><b>${esc(a.nom)}</b><small>${RYTHMES[a.rythme]}</small></span><span class="n">+${a.pts}</span></button>
     ${multi && f ? `<button class="petit" data-do="defaire" data-v="${a.id}" aria-label="Retirer une fois ${esc(a.nom)}">${svg(IC.moins, 20)}</button>` : ''}<button class="petit" data-do="editer" data-v="${a.id}" aria-label="Modifier ${esc(a.nom)}">${svg(IC.points, 20)}</button></div>`; };
-  const bloc = (t, x) => x.length ? `<h2 class="sous"><span>${t}</span></h2><div class="groupe">${x.map(ligne).join('')}</div>` : '';
+  const bloc = (t, x, c) => x.length ? `<h2 class="sous" ${c ? `style="color:var(${CATS[c][1]})"` : ''}><span>${t}</span></h2><div class="groupe">${x.map(ligne).join('')}</div>` : '';
+  const puce = (k, t) => { const n = S.actions.filter(a => (k === 'tout' || a.cat === k) && !rang(a)).length; return `<button data-do="filtrer" data-v="${k}" aria-pressed="${k === filtre}" aria-label="${t}, ${n} à faire">${k === 'tout' ? '' : icone(k, 17)}${t}<span class="n">${n || svg(IC.ok, 16)}</span></button>`; };
+  const filtres = cats.length > 1 ? `<div class="choix filtres" role="group" aria-label="Filtrer par domaine">${puce('tout', 'Tout')}${cats.map(k => puce(k, CATS[k][0])).join('')}</div>` : '';
   $('#actions').innerHTML = `<div class="titre"><h1>Actions</h1><button class="rond" data-do="editer" aria-label="Ajouter une action">${svg(IC.plus)}</button></div>` +
-    (l.length ? `<h2 class="sous"><span>${auj()} points aujourd’hui</span><span class="doux">repas ${S.mini} · objectif ${S.but}</span></h2>${jauge(auj(), S.but)}<div style="height:16px"></div>${bloc('À faire', l.filter(a => !rang(a)))}${bloc('Terminé', l.filter(rang))}`
+    (l.length ? `<h2 class="sous"><span>${auj()} points aujourd’hui</span><span class="doux">repas ${S.mini} · objectif ${S.but}</span></h2>${jauge(auj(), S.but)}<div style="height:14px"></div>${filtres}${filtre === 'tout' ? cats.map(k => bloc(CATS[k][0], aFaire.filter(a => a.cat === k), k)).join('') : bloc('À faire', aFaire)}${bloc('Terminé', l.filter(rang))}`
       : `<div class="vide"><h2>Ta liste est vide</h2><p class="doux">Ajoute ce que tu veux tenir ou arrêter de repousser, et choisis combien de points ça vaut.</p><button class="gros" data-do="editer">Ajouter une action</button></div>`);
 }
 const vign = {};
@@ -170,7 +174,7 @@ function vSuivi() {
 function majIle(pop) { const s = sante(), o = dort(); Ile.maj({ stade: stade(), stats: qualites(), obj: { ...S.objets }, dort: o, sick: o ? 1 : Math.max(0, (45 - s) / 45) }, pop); }
 const VUES = { ile: vIle, actions: vActions, boutique: vBoutique, suivi: vSuivi };
 function dessine() {
-  const g = $('.vite'), x = g ? g.scrollLeft : 0; VUES[onglet](); const n = $('.vite'); if (n) n.scrollLeft = x; majIle();
+  const R = `#${onglet} :is(.vite,.filtres)`, x = $(R)?.scrollLeft || 0; VUES[onglet](); if ($(R)) $(R).scrollLeft = x; majIle();
   if (onglet === 'ile' && innerWidth < 900) { const b = $('.bord').getBoundingClientRect(), e = $('.entete').getBoundingClientRect(); Ile.cadre(e.bottom, innerHeight - b.top); document.body.style.setProperty('--carte-h', innerHeight - b.top + 'px'); } else Ile.cadre(0, 0);
 }
 function aller(o) {
@@ -202,7 +206,7 @@ F.addEventListener('cancel', e => { if (!F.dataset.fermable) e.preventDefault();
 F.addEventListener('click', e => { if (e.target === F && F.dataset.fermable && e.clientY < F.getBoundingClientRect().top) F.close(); });
 const choix = (n, o, v) => `<div class="choix" data-choix="${n}">${o.map(([k, t]) => `<button type="button" data-do="choisir" data-v="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
 function editer(id) {
-  const a = S.actions.find(x => x.id === id) || { nom: '', pts: 10, cat: 'sport', rythme: 'jour' };
+  const a = S.actions.find(x => x.id === id) || { nom: '', pts: 10, cat: onglet === 'actions' && filtre !== 'tout' ? filtre : 'sport', rythme: 'jour' };
   feuille(id ? 'Modifier l’action' : 'Nouvelle action', `<form data-form="action" data-id="${id || ''}"><input class="champ" name="nom" maxlength="60" required autocomplete="off" value="${esc(a.nom)}" placeholder="Ex. 20 min de marche" aria-label="Nom de l’action">
     <label class="etiq" for="pts">Points gagnés</label><div class="pas"><button type="button" data-do="pas" data-v="-5" aria-label="Moins 5">−</button><input class="champ" id="pts" name="pts" inputmode="numeric" value="${a.pts}"><button type="button" data-do="pas" data-v="5" aria-label="Plus 5">+</button></div>
     <span class="etiq">Domaine</span>${choix('cat', Object.entries(CATS).map(([k, [t]]) => [k, icone(k, 17) + t]), a.cat)}<span class="etiq">Rythme</span>${choix('rythme', Object.entries(RYTHMES), a.rythme)}
@@ -251,7 +255,7 @@ $('#fichier').addEventListener('change', async e => {
 
 /* ---------- commandes ---------- */
 const DO = {
-  aller: v => aller(v), faire, defaire, acheter, editer: v => editer(v), fiche, reglages, exporter, bienvenue, fermer: () => F.close(), annuler: () => { $('#toast').classList.remove('vu'); surAnnuler && surAnnuler(); },
+  aller: v => aller(v), filtrer: v => { filtre = v; dessine(); }, faire, defaire, acheter, editer: v => editer(v), fiche, reglages, exporter, bienvenue, fermer: () => F.close(), annuler: () => { $('#toast').classList.remove('vu'); surAnnuler && surAnnuler(); },
   versActions: () => { F.close(); aller('actions'); }, importer: () => $('#fichier').click(), confirmerImport: () => { S = recu; F.close(); garde(); const r = passerJours(); aller('ile'); r ? absence(r) : toast('Sauvegarde importée.'); },
   choisir: (v, b) => { for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); },
   pas: v => { const i = F.querySelector('[name=pts]'); i.value = Math.min(999, Math.max(1, (parseInt(i.value) || 0) + +v)); },
@@ -267,7 +271,7 @@ document.addEventListener('submit', e => {
   if (!v.nom.trim()) return toast('Il manque un nom.');
   if (t === 'nom') { S.nom = v.nom.trim(); garde(); F.close(); dessine(); navigator.storage?.persist?.(); return dire('Toc toc !'); }
   const c = n => f.querySelector(`[data-choix=${n}] [aria-pressed=true]`).dataset.v, a = { nom: v.nom.trim(), pts: Math.min(999, Math.max(1, parseInt(v.pts) || 10)), cat: c('cat'), rythme: c('rythme') };
-  const x = S.actions.find(y => y.id === f.dataset.id); x ? Object.assign(x, a) : S.actions.push({ id: uid(), ...a, fini: null }); garde(); F.close(); dessine();
+  const x = S.actions.find(y => y.id === f.dataset.id); x ? Object.assign(x, a) : S.actions.push({ id: uid(), ...a, fini: null }); if (filtre !== a.cat) filtre = 'tout'; garde(); F.close(); dessine();
 });
 F.addEventListener('change', e => {
   const k = e.target.dataset.regl; if (!k) return;
