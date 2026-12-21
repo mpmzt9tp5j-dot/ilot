@@ -1,6 +1,7 @@
 /* Règles du jeu, écrans et sauvegarde. */
 const CLE = 'ilot-v1', $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const lundi = j => plus(j, 1 - (dateDe(j).getDay() || 7)); // la semaine va du lundi au dimanche inclus
 const jourDe = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dateDe = j => { const [a, m, d] = j.split('-').map(Number); return new Date(a, m - 1, d, 12); };
 const plus = (j, n) => { const d = dateDe(j); d.setDate(d.getDate() + n); return jourDe(d); };
@@ -27,6 +28,7 @@ const IC = {
   actions: '<circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.800 2.800L16 9.500"/>', boutique: '<path d="M5 8h14l1 12H4L5 8ZM8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500"/>',
   suivi: '<path d="M3 20h18M4 15l5-5 4 3 7-8"/>', plus: '<path d="M12 5v14M5 12h14"/>', moins: '<path d="M6 12h12"/>', ok: '<path d="m5.500 12.500 4.200 4.200L18.500 8"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
   points: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', regl: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>',
+  feu: '<path fill="currentColor" d="M12.500 2.500c.6 3.500-1.500 4.800-3 6.900C8.300 11 6 12.600 6 15.600A6 6 0 0 0 12 21.500a6 6 0 0 0 6-6c0-3.200-1.700-4.700-2.500-6.300-.6 1-.9 1.600-1.900 2.200.5-3.200.3-6.200-1.100-8.900Z"/>', avant: '<path d="m14.500 5-7 7 7 7"/>', apres: '<path d="m9.500 5 7 7-7 7"/>',
   coeur: '<path fill="currentColor" d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20Z"/>',
   sport: '<path d="M7 7v10M4 9.500v5M17 7v10M20 9.500v5M7 12h10"/>', repas: '<path d="M12 8c-3-2-7-1-7 4 0 4 3 8 5 8 1 0 1-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8 0-5-4-6-7-4ZM12 8c0-2 1-4 3-4.500"/>',
   maison: '<path d="M4 11.500 12 4l8 7.500M6 10v10h12V10"/>', focus: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500"/>', autre: '<path d="m12 4 2.400 5 5.600.7-4.100 3.800 1.100 5.500-5-2.800L7 19l1.100-5.500L4 9.700 9.600 9 12 4Z"/>',
@@ -34,19 +36,29 @@ const IC = {
 const CATS = { sport: ['Sport', '--force'], repas: ['Alimentation', '--vitalite'], maison: ['Maison', '--agilite'], focus: ['Focus', '--esprit'], autre: ['Autre', '--joie'] };
 const RYTHMES = { jour: 'Une fois par jour', multi: 'Plusieurs fois par jour', unique: 'Une seule fois' };
 
+/* Feu de camp : jours d'affilée à l'objectif. Lieux : points cumulés par domaine. */
+const FEUX = [[0, 'Braises'], [1, 'Étincelle'], [3, 'Petite flamme'], [7, 'Bon feu'], [14, 'Grand feu'], [30, 'Brasier'], [60, 'Feu de joie'], [100, 'Feu éternel']];
+const PALIERS = [0, 50, 300, 1000, 3000], palier = n => n < 5 ? PALIERS[n] : 3000 + (n - 4) * 3000;
+
 /* ---------- état ---------- */
-const neuf = () => ({ v: 1, nom: '', points: 0, croissance: 0, sante: JEU.santeDepart, dort: false, jour: jourDe(), mini: 30, but: 100, parKilo: 100, pause: false, actions: [], journal: [], poids: [], objets: {}, vu: 0, copie: null });
+const neuf = () => ({ v: 1, nom: '', points: 0, croissance: 0, sante: JEU.santeDepart, dort: false, jour: jourDe(), mini: 30, but: 100, parKilo: 100, pause: false, actions: [], journal: [], poids: [], objets: {}, vu: 0, copie: null, serie: 0, record: 0, joker: null, bilan: null });
 /* Une sauvegarde peut venir de n'importe quel fichier : on ne garde que ce qu'on reconnaît. */
 function propre(o) {
   if (!o || typeof o !== 'object' || o.v !== 1 || !Array.isArray(o.actions)) throw Error('format');
   const N = (v, d, a = 0, b = 1e9) => Number.isFinite(+v) && v !== null ? Math.min(b, Math.max(a, +v)) : d, T = (v, l = 80) => String(v ?? '').slice(0, l);
   const J = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : null, ID = v => /^[\w-]{1,40}$/.test(v) ? v : uid(), L = v => Array.isArray(v) ? v : [], n = neuf();
-  return { ...n, nom: T(o.nom, 16), points: N(o.points, 0, -1e6), croissance: N(o.croissance, 0), sante: N(o.sante, 80, 0, 100), dort: !!o.dort, jour: J(o.jour) || n.jour,
+  const A = L(o.actions).filter(a => a && a.nom).map(a => ({ id: ID(a.id), nom: T(a.nom, 60), pts: N(a.pts, 10, 1, 999), cat: Object.hasOwn(CATS, a.cat) ? a.cat : 'autre', rythme: Object.hasOwn(RYTHMES, a.rythme) ? a.rythme : 'jour', fini: J(a.fini) }));
+  const r = { ...n, nom: T(o.nom, 16), points: N(o.points, 0, -1e6), croissance: N(o.croissance, 0), sante: N(o.sante, 80, 0, 100), dort: !!o.dort, jour: J(o.jour) || n.jour,
     mini: N(o.mini, 30, 1, 9999), but: N(o.but, 100, 1, 9999), parKilo: N(o.parKilo, 100, 0, 9999), pause: !!o.pause, vu: N(o.vu, 0), copie: J(o.copie),
-    actions: L(o.actions).filter(a => a && a.nom).map(a => ({ id: ID(a.id), nom: T(a.nom, 60), pts: N(a.pts, 10, 1, 999), cat: CATS[a.cat] ? a.cat : 'autre', rythme: RYTHMES[a.rythme] ? a.rythme : 'jour', fini: J(a.fini) })),
-    journal: L(o.journal).filter(l => l && J(l.d)).map(l => ({ id: ID(l.id), a: T(l.a, 40), n: T(l.n, 60), p: N(l.p, 0), d: l.d })),
+    actions: A, serie: Math.floor(N(o.serie, 0)), record: Math.floor(N(o.record, 0)), joker: J(o.joker), bilan: J(o.bilan),
+    journal: L(o.journal).filter(l => l && J(l.d)).map(l => ({ id: ID(l.id), a: T(l.a, 40), n: T(l.n, 60), p: N(l.p, 0), d: l.d, c: Object.hasOwn(CATS, l.c) ? l.c : A.find(a => a.id === l.a)?.cat || 'autre' })),
     poids: L(o.poids).filter(p => p && J(p.d)).map(p => ({ d: p.d, kg: N(p.kg, 0, 20, 400), p: N(p.p, 0) })).sort((a, b) => a.d < b.d ? -1 : 1),
     objets: Object.fromEntries(OBJETS.filter(x => o.objets && o.objets[x.id] > 0).map(x => [x.id, Math.floor(N(o.objets[x.id], 1, 1, 999))])) };
+  if (o.serie === undefined) { // partie d'avant le feu de camp : on retrouve la série dans le journal
+    const t = {}; for (const l of r.journal) t[l.d] = (t[l.d] || 0) + l.p;
+    for (let j = plus(r.jour, -1); t[j] >= r.but; j = plus(j, -1)) r.serie++;
+  }
+  r.record = Math.max(r.record, r.serie); return r;
 }
 let S, onglet = 'ile', filtre = 'tout', illisible = false;
 try { const b = localStorage.getItem(CLE); S = b ? propre(JSON.parse(b)) : neuf(); } catch (e) { S = neuf(); illisible = !!localStorage.getItem(CLE); if (illisible) localStorage.setItem(CLE + '-abimee', localStorage.getItem(CLE)); }
@@ -59,6 +71,11 @@ const croissance = () => S.croissance + (nourri() ? auj() : 0);
 const stade = (c = croissance()) => { let n = 0; while (c >= seuil(n + 1)) n++; return n; };
 const sante = () => Math.min(100, S.sante + (nourri() ? JEU.repas : 0) + (auj() >= S.but ? JEU.objectif : 0));
 const dort = () => S.dort && sante() < JEU.reveil;
+const serie = () => S.serie + (auj() >= S.but ? 1 : 0), record = () => Math.max(S.record, serie());
+const nomFeu = n => FEUX.findLast(f => n >= f[0])[1];
+const ptsLieu = k => S.journal.reduce((t, l) => l.c === k ? t + l.p : t, 0);
+const nivLieu = p => { let n = 0; while (p >= palier(n + 1)) n++; return n; };
+const lieux = () => Object.fromEntries(Object.keys(LIEUX).map(k => [k, nivLieu(ptsLieu(k))]));
 function qualites() { const q = { force: 1, esprit: 1, vitalite: 1, agilite: 1, joie: 1 }; for (const o of OBJETS) q[o.stat] += o.gain * (S.objets[o.id] || 0); return q; }
 const prix = o => Math.round(o.prix * JEU.hausse ** (S.objets[o.id] || 0) / 5) * 5;
 const perte = () => JEU.jourVide - Math.min(10, Math.floor((qualites().vitalite - 1) / 3));
@@ -67,31 +84,36 @@ const nom = () => S.nom || 'Ta créature';
 /* Passage des jours : on règle chaque journée écoulée depuis la dernière ouverture. */
 function passerJours() {
   const a = jourDe(); if (S.jour >= a) return null;
-  const r = { vides: 0, maigres: 0, avant: sante(), dormait: dort() };
+  const r = { vides: 0, maigres: 0, avant: sante(), dormait: dort(), joker: 0, perdue: 0 };
   while (S.jour < a) {
     const p = auj(), ne = stade() > 0, sv = sante(), c = croissance(), so = dort();
     if (ne && !S.pause && p < S.mini) { S.sante = Math.max(0, sv - (p ? JEU.jourMaigre : perte())); p ? r.maigres++ : r.vides++; } else S.sante = sv;
+    if (p >= S.but) S.record = Math.max(S.record, ++S.serie);
+    else if (S.serie && !S.pause) { if (S.joker !== lundi(S.jour)) { S.joker = lundi(S.jour); r.joker = 1; } else { r.perdue = S.serie; S.serie = 0; } }
     S.dort = so || (ne && S.sante <= 0); S.croissance = c;
     S.actions = S.actions.filter(x => !(x.rythme === 'unique' && x.fini)); S.jour = plus(S.jour, 1);
   }
-  garde(); return r.vides || r.maigres ? r : null;
+  garde(); return r.vides || r.maigres || r.joker || r.perdue ? r : null;
 }
 
 /* ---------- actions ---------- */
 const faites = a => S.journal.filter(l => l.a === a.id && l.d === S.jour).length;
 function suivre(f) { // applique un changement et fête ce qu'il déclenche
-  const n = nourri(), s = stade(), d = dort(); f(); garde(); dessine();
-  const s2 = stade();
+  const n = nourri(), s = stade(), d = dort(), feu = serie(), L = lieux(); f(); garde(); dessine();
+  const s2 = stade(), L2 = lieux(), neufL = Object.keys(L2).find(k => L2[k] > L[k]);
   if (s2 > s && s2 > S.vu) { S.vu = s2; garde(); setTimeout(() => evolution(s2), 900); }
   else if (d && !dort()) dire('Je me réveille. Merci !');
+  else if (neufL) { Ile.vers(72); /* vue de face : les lieux regardent par là */ Ile.saute(); dire(L[neufL] ? 'Regarde, ça s’agrandit !' : 'Oh, un nouvel endroit !'); }
+  else if (serie() > feu) { Ile.saute(); dire(`Le feu grandit ! Jour ${serie()}.`); }
   else if (!n && nourri()) { Ile.mange(); dire('Miam ! Je suis nourri aujourd’hui.'); }
   else Ile.saute();
+  return neufL ? ` · ${LIEUX[neufL].nom} niveau ${L2[neufL]}` : serie() > feu ? ` · feu de camp, jour ${serie()}` : '';
 }
 function faire(id) {
   const a = S.actions.find(x => x.id === id); if (!a) return;
   if (a.rythme !== 'multi' && faites(a)) return defaire(id);
-  suivre(() => { S.journal.push({ id: uid(), a: a.id, n: a.nom, p: a.pts, d: S.jour }); S.points += a.pts; if (a.rythme === 'unique') a.fini = S.jour; });
-  toast(`+${a.pts} points · ${a.nom}`, 'Annuler', () => defaire(id));
+  const s = suivre(() => { S.journal.push({ id: uid(), a: a.id, n: a.nom, p: a.pts, d: S.jour, c: a.cat }); S.points += a.pts; if (a.rythme === 'unique') a.fini = S.jour; });
+  toast(`+${a.pts} points${s || ` · ${a.nom}`}`, 'Annuler', () => defaire(id));
 }
 function defaire(id) {
   const i = S.journal.findLastIndex(l => l.a === id && l.d === S.jour); if (i < 0) return;
@@ -129,7 +151,7 @@ function vIle() {
     <button class="verre rond" data-do="reglages" aria-label="Réglages">${svg(IC.regl)}</button></div>
   <div class="bord verre"><div class="ligne"><h2>${phrase()}</h2><span class="n">${p}<span class="doux">/${S.but}</span></span></div>
     ${jauge(p, m, S.mini < S.but ? `<u style="left:${S.mini / m * 100}%"></u>` : '')}
-    <div class="sante">${svg(IC.coeur, 18)}Santé ${jauge(s, 100)}<span class="n">${s}</span></div>
+    <div class="sante">${svg(IC.coeur, 18)}Santé ${jauge(s, 100)}<span class="n">${s}</span><button class="serie ${serie() ? '' : 'eteint'}" data-do="feu" aria-label="Feu de camp, série de ${serie()} jours">${svg(IC.feu, 19)}<span class="n">${serie()}</span></button></div>
     ${reste.length ? `<div class="vite">${reste.map(a => `<button class="puce" data-do="faire" data-v="${a.id}">${icone(a.cat, 18)}<span>${esc(a.nom)}</span><span class="n">+${a.pts}</span></button>`).join('')}</div>`
       : `<button class="gros pale" style="width:calc(100% - 32px);margin-top:12px" data-do="editer">${svg(IC.plus, 20)}${S.actions.length ? 'Ajouter une action' : 'Créer ma première action'}</button>`}</div>`;
 }
@@ -161,17 +183,19 @@ function courbe() {
   const d = P.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.kg).toFixed(1)}`).join(''), f = P.length - 1, j = x => dateDe(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   return `<svg class="courbe" viewBox="0 0 330 146" role="img" aria-label="Poids de ${nb(k[0], 1)} à ${nb(k[f], 1)} kilos"><path d="${d}L${X(f)} 124L6 124Z" fill="var(--teinte)"/><path d="${d}" fill="none" stroke="var(--lagon)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(f)}" cy="${Y(k[f])}" r="5" fill="var(--lagon)" stroke="var(--carte)" stroke-width="2"/><text x="6" y="142">${j(P[0].d)}</text><text x="324" y="142" text-anchor="end">${j(P[f].d)}</text></svg>`;
 }
+const barres = L => { const J = [...Array(7)].map((_, i) => plus(L, i)), v = J.map(ptsJour), m = Math.max(S.but, ...v);
+  return `<div class="semaine">${J.map((j, i) => `<div class="${j === S.jour ? 'auj' : ''}"><span class="n">${j > S.jour ? '' : v[i]}</span><div class="barre ${v[i] < S.mini ? 'faim' : ''}"><i style="height:${v[i] / m * 100}%"></i></div>${dateDe(j).toLocaleDateString('fr-FR', { weekday: 'narrow' })}</div>`).join('')}</div>`; };
 function vSuivi() {
   const P = S.poids, d = P[P.length - 1], e = P.length > 1 ? Math.round((d.kg - P[0].kg) * 10) / 10 : 0, tot = P.reduce((t, p) => t + p.p, 0);
-  const J = [...Array(7)].map((_, i) => plus(S.jour, i - 6)), v = J.map(ptsJour), m = Math.max(S.but, ...v);
+  const L = lundi(S.jour);
   $('#suivi').innerHTML = `<div class="titre"><h1>Suivi</h1></div>
   <div class="bloc"><h2>Poids</h2>${d ? `<div class="ligne" style="margin-top:8px"><span class="kilos">${nb(d.kg, 1)} <small>kg</small></span><span class="doux">${P.length > 1 ? `${e > 0 ? '+' : e < 0 ? '−' : ''}${nb(Math.abs(e), 1)} kg depuis le début` : ''}</span></div>` : ''}${courbe()}
     <form class="pesee" data-form="poids"><input class="champ" name="kg" inputmode="decimal" autocomplete="off" placeholder="${d ? 'Pesée du jour' : 'Ton poids, en kg'}" aria-label="Poids en kilos"><button class="gros">Noter</button></form>
     <p class="doux" style="margin-top:10px">Une baisse rapporte ${S.parKilo} points par kilo. Une hausse ne retire rien.${tot ? ` Déjà ${nb(tot)} points gagnés.` : ''}</p></div>
-  <div class="bloc"><h2>Points des 7 derniers jours</h2><div class="semaine">${J.map((j, i) => `<div class="${i === 6 ? 'auj' : ''}"><span class="n">${v[i]}</span><div class="barre ${v[i] < S.mini ? 'faim' : ''}"><i style="height:${v[i] / m * 100}%"></i></div>${dateDe(j).toLocaleDateString('fr-FR', { weekday: 'narrow' })}</div>`).join('')}</div><p class="doux" style="margin-top:10px">En vert, les jours où ${esc(nom())} a mangé.</p></div>
+  <div class="bloc"><h2>Cette semaine</h2>${barres(L)}<p class="doux" style="margin-top:10px">En vert, les jours où ${esc(nom())} a mangé.</p><button class="gros pale" style="margin-top:14px" data-do="bilan" data-v="${plus(L, -7)}">Bilan de la semaine dernière</button></div>
   ${P.length ? `<div class="bloc"><h2>Pesées</h2><div class="pesees">${[...P].reverse().slice(0, 10).map(p => `<div><span>${dateDe(p.d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' })}</span><span class="doux" style="margin-left:auto">${p.p ? `+${p.p} pts` : ''}</span><span class="n" style="margin-left:12px">${nb(p.kg, 1)}</span><button class="petit" data-do="oterPoids" data-v="${p.d}" aria-label="Supprimer cette pesée">${svg(IC.x, 17)}</button></div>`).join('')}</div></div>` : ''}`;
 }
-function majIle(pop) { const s = sante(), o = dort(); Ile.maj({ stade: stade(), stats: qualites(), obj: { ...S.objets }, dort: o, sick: o ? 1 : Math.max(0, (45 - s) / 45) }, pop); }
+function majIle(pop) { const s = sante(), o = dort(); Ile.maj({ stade: stade(), stats: qualites(), obj: { ...S.objets }, lieux: lieux(), feu: serie(), dort: o, sick: o ? 1 : Math.max(0, (45 - s) / 45) }, pop); }
 const VUES = { ile: vIle, actions: vActions, boutique: vBoutique, suivi: vSuivi };
 function dessine() {
   const R = `#${onglet} :is(.vite,.filtres)`, x = $(R)?.scrollLeft || 0, y = $(R)?.scrollTop || 0; VUES[onglet](); $(R)?.scrollTo(x, y); majIle();
@@ -217,7 +241,34 @@ function fiche() {
   const q = qualites(), s = stade(), c = croissance(), m = Math.max(20, ...Object.values(q));
   feuille(esc(nom()), `<div class="bloc"><div class="ligne"><h2>${nomStade(s)}</h2><span class="doux">${nomStade(s + 1)} à ${nb(seuil(s + 1))}</span></div>${s ? jauge(c - seuil(s), seuil(s + 1) - seuil(s)) : jauge(auj(), S.mini)}<p class="doux">${s ? `${nb(c)} points de croissance. Une journée compte dès que ${esc(nom())} a mangé.` : `L’œuf éclot dès que tu atteins ${S.mini} points dans une journée.`}</p></div>
     <div class="bloc">${Object.entries(QUAL).map(([k, [n]]) => `<div class="qualite" style="--c:var(--${k})">${n}${jauge(q[k], m)}<span class="n">${q[k]}</span></div>`).join('')}</div>
+    <div class="bloc"><h2>Les lieux de l’île</h2><p class="doux" style="margin:4px 0 6px">Chaque domaine construit le sien avec tes points.</p>${Object.entries(LIEUX).map(([k, l]) => { const p = ptsLieu(k), v = nivLieu(p); return `<div class="lieu" style="--c:var(${CATS[k][1]})">${icone(k, 17)}<div><b>${l.nom}</b><small>${v ? `Niveau ${v} · ` : ''}encore ${nb(palier(v + 1) - p)} point${palier(v + 1) - p > 1 ? 's' : ''} en ${CATS[k][0]}</small>${jauge(p - palier(v), palier(v + 1) - palier(v))}</div></div>`; }).join('')}</div>
     <div class="bloc"><h2>Sa santé : ${sante()} sur 100</h2><p class="doux" style="margin-top:6px">${S.mini} points dans la journée : +${JEU.repas}. Objectif de ${S.but} points : encore +${JEU.objectif}.<br>Journée en dessous du repas : −${JEU.jourMaigre}. Journée sans aucune action : −${perte()}.<br>À 0, l’évolution s’arrête et la boutique ferme, jusqu’à ce que tu remontes à ${JEU.reveil}.</p></div>`);
+}
+function feu() {
+  const n = serie(), i = FEUX.findLastIndex(f => n >= f[0]), s = FEUX[i + 1], l = S.joker === lundi(S.jour), jr = k => `${k} jour${k > 1 ? 's' : ''}`;
+  feuille('Feu de camp', `<div class="bloc"><div class="ligne"><h2>${nomFeu(n)}</h2><span class="doux">${s ? `${s[1]} à ${jr(s[0])}` : 'Taille maximale'}</span></div>${s ? jauge(n - FEUX[i][0], s[0] - FEUX[i][0]) : ''}<p class="doux">Série de ${jr(n)}. Ton record : ${jr(record())}.</p></div>
+    <div class="bloc"><h2>${auj() >= S.but ? 'Le feu a grandi aujourd’hui' : `Encore ${S.but - auj()} points aujourd’hui`}</h2><p class="doux" style="margin-top:6px">Chaque jour où tu atteins ${S.but} points, le feu grandit.<br>Une bûche de secours par semaine, du lundi au dimanche, protège ta série si tu manques un jour. ${l ? 'Celle de cette semaine a servi.' : 'Celle de cette semaine est disponible.'}<br>Au deuxième jour manqué, le feu repart des braises.</p></div>`);
+}
+/* Bilan d'une semaine complète : L est toujours un lundi */
+const ptsSem = (L, c) => S.journal.reduce((t, l) => l.d >= L && l.d <= plus(L, 6) && (!c || l.c === c) ? t + l.p : t, 0);
+const premier = () => lundi([...S.journal, ...S.poids].reduce((m, x) => x.d < m ? x.d : m, S.jour));
+function bilan(L) {
+  const fin = plus(L, 6), J = [...Array(7)].map((_, i) => plus(L, i)), v = J.map(ptsJour), t = ptsSem(L), t0 = ptsSem(plus(L, -7)), mx = Math.max(...v), sur7 = k => { const n = v.filter(x => x >= k).length; return `${n} jour${n > 1 ? 's' : ''} sur 7`; }, jl = (j, o) => dateDe(j).toLocaleDateString('fr-FR', o);
+  const D = Object.keys(CATS).map(k => [k, ptsSem(L, k)]).filter(([k, p]) => p || S.actions.some(a => a.cat === k)), dm = Math.max(1, ...D.map(d => d[1])), bas = [...D].sort((a, b) => a[1] - b[1])[0];
+  const W = S.poids.filter(p => p.d >= L && p.d <= fin), w = W.at(-1), w0 = S.poids.filter(p => p.d < L).at(-1) || (W.length > 1 ? W[0] : null), e = w && w0 ? Math.round((w.kg - w0.kg) * 10) / 10 : null;
+  const ec = t - t0, dl = { day: 'numeric', month: 'long' }, fl = (j, k, ic, ok) => `<button class="rond pale" data-do="bilan" data-v="${j}" aria-label="${k}" ${ok ? '' : 'disabled'}>${svg(IC[ic], 22)}</button>`;
+  feuille('Bilan de la semaine', `<div class="ligne sem">${fl(plus(L, -7), 'Semaine précédente', 'avant', L > premier())}<b>Du lundi ${jl(L, L.slice(0, 7) === fin.slice(0, 7) ? { day: 'numeric' } : dl)}<br>au dimanche ${jl(fin, dl)}</b>${fl(plus(L, 7), 'Semaine suivante', 'apres', plus(L, 7) < lundi(S.jour))}</div>
+    ${t || w ? `<div class="bloc"><div class="ligne"><span class="kilos">${nb(t)} <small>points</small></span></div><p class="doux">${t0 ? (ec ? `${nb(Math.abs(ec))} de ${ec > 0 ? 'plus' : 'moins'} que la semaine d’avant` : 'Autant que la semaine d’avant') : 'Première semaine à comparer'}</p>${barres(L)}
+      <p style="margin-top:12px">${esc(nom())} a mangé <b>${sur7(S.mini)}</b>, objectif atteint <b>${sur7(S.but)}</b>.${mx ? ` Ton meilleur jour : <b>${jl(J[v.indexOf(mx)], { weekday: 'long' })}</b>, ${nb(mx)} points.` : ''}</p></div>
+    ${D.length ? `<div class="bloc"><h2>Par domaine</h2>${D.map(([k, p]) => `<div class="qualite dom" style="--c:var(${CATS[k][1]})">${CATS[k][0]}${jauge(p, dm)}<span class="n">${nb(p)}</span></div>`).join('')}${D.length > 1 && bas[1] < t / D.length * .6 ? `<p class="doux" style="margin-top:8px">À relancer cette semaine : <b>${CATS[bas[0]][0]}</b>.</p>` : ''}</div>` : ''}
+    <div class="bloc"><h2>Poids</h2><p style="margin-top:6px">${w ? `${nb(w.kg, 1)} kg${e === null ? '' : e ? `, soit ${e > 0 ? '+' : '−'}${nb(Math.abs(e), 1)} kg` : ', stable'}` : 'Aucune pesée cette semaine-là.'}</p></div>` : '<div class="bloc"><p class="doux">Rien de noté cette semaine-là.</p></div>'}
+    <div class="pile"><button class="gros" data-do="fermer">Continuer</button></div>`);
+}
+/* Chaque lundi (ou à la première ouverture qui suit), le bilan de la semaine écoulée s'affiche une fois */
+function bilanAuto() {
+  const L = lundi(S.jour), p = plus(L, -7); if (!S.nom || S.bilan === L) return;
+  S.bilan = L; garde(); if (!ptsSem(p) && !S.poids.some(x => x.d >= p && x.d < L)) return;
+  F.open ? F.addEventListener('close', () => setTimeout(() => F.open || bilan(p), 250), { once: true }) : bilan(p);
 }
 function reglages() {
   const n = (k, t, d) => `<label class="reglage"><span>${t}<small>${d}</small></span><input class="champ" inputmode="numeric" data-regl="${k}" value="${S[k]}"></label>`;
@@ -235,7 +286,7 @@ function evolution(s) {
 }
 function absence(r) {
   const j = (n, t) => n ? `<p style="margin-bottom:8px">${n} jour${n > 1 ? 's' : ''} ${t}</p>` : '';
-  feuille(dort() ? `${esc(nom())} s’est endormi` : `${esc(nom())} t’attendait`, `${j(r.vides, 'sans aucune action.')}${j(r.maigres, 'sans assez de points pour manger.')}<p>Sa santé est passée de ${r.avant} à ${S.sante} et son évolution s’est arrêtée.</p><p style="margin-top:8px">${dort() ? `Fais remonter sa santé à ${JEU.reveil} pour le réveiller. Rien n’est perdu sur l’île.` : `${S.mini} points aujourd’hui suffisent pour le nourrir.`}</p><div class="pile"><button class="gros" data-do="versActions">Voir mes actions</button></div>`);
+  feuille(dort() ? `${esc(nom())} s’est endormi` : `${esc(nom())} t’attendait`, `${j(r.vides, 'sans aucune action.')}${j(r.maigres, 'sans assez de points pour manger.')}${r.perdue ? `<p style="margin-bottom:8px">Le feu de camp est retombé en braises après ${r.perdue} jour${r.perdue > 1 ? 's' : ''} de série.</p>` : r.joker ? `<p style="margin-bottom:8px">Une bûche de secours a gardé ton feu allumé : série de ${S.serie} jour${S.serie > 1 ? 's' : ''}.</p>` : ''}${r.vides || r.maigres ? `<p>Sa santé est passée de ${r.avant} à ${S.sante} et son évolution s’est arrêtée.</p>` : ''}<p style="margin-top:8px">${dort() ? `Fais remonter sa santé à ${JEU.reveil} pour le réveiller. Rien n’est perdu sur l’île.` : `${S.mini} points aujourd’hui suffisent pour le nourrir.`}</p><div class="pile"><button class="gros" data-do="versActions">Voir mes actions</button></div>`);
 }
 
 /* ---------- sauvegarde ---------- */
@@ -256,7 +307,8 @@ $('#fichier').addEventListener('change', async e => {
 /* ---------- commandes ---------- */
 const DO = {
   aller: v => aller(v), filtrer: v => { filtre = v; dessine(); }, faire, defaire, acheter, editer: v => editer(v), fiche, reglages, exporter, bienvenue, fermer: () => F.close(), annuler: () => { $('#toast').classList.remove('vu'); surAnnuler && surAnnuler(); },
-  versActions: () => { F.close(); aller('actions'); }, importer: () => $('#fichier').click(), confirmerImport: () => { S = recu; F.close(); garde(); const r = passerJours(); aller('ile'); r ? absence(r) : toast('Sauvegarde importée.'); },
+  versActions: () => { F.close(); aller('actions'); }, importer: () => $('#fichier').click(), confirmerImport: () => { S = recu; F.close(); garde(); const r = passerJours(); aller('ile'); r ? absence(r) : toast('Sauvegarde importée.'); bilanAuto(); },
+  feu, bilan: v => bilan(v),
   choisir: (v, b) => { for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); },
   pas: v => { const i = F.querySelector('[name=pts]'); i.value = Math.min(999, Math.max(1, (parseInt(i.value) || 0) + +v)); },
   supprimer: v => { const i = S.actions.findIndex(a => a.id === v), [a] = S.actions.splice(i, 1); garde(); F.close(); dessine(); toast('Action supprimée. Tes points restent.', 'Annuler', () => { S.actions.splice(i, 0, a); garde(); dessine(); }); },
@@ -279,15 +331,15 @@ F.addEventListener('change', e => {
   garde(); dessine();
 });
 window.visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--clavier', Math.max(0, innerHeight - visualViewport.height) + 'px'));
-const verifie = () => { if (S.jour < jourDe()) { const r = passerJours(); dessine(); if (r && !F.open) absence(r); } };
+const verifie = () => { if (S.jour < jourDe()) { const r = passerJours(); dessine(); if (r && !F.open) absence(r); bilanAuto(); } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) verifie(); }); setInterval(verifie, 60000);
 addEventListener('resize', () => { dessine(); Ile.actif(onglet === 'ile' || innerWidth >= 900); });
 
 /* ---------- démarrage ---------- */
 let en3d = false; try { en3d = Ile.init($('#scene'), () => dire(humeur())); } catch (e) { console.error(e); }
 if (!en3d) { $('#scene').style.background = '#1a8fa0'; }
-const bilan = passerJours(); aller('ile');
+const ecoule = passerJours(); aller('ile');
 if (illisible) toast('Sauvegarde illisible. Une copie est conservée : importe ton dernier export.');
-if (!S.nom) bienvenue(); else if (bilan) absence(bilan);
+if (!S.nom) bienvenue(); else { if (ecoule) absence(ecoule); bilanAuto(); }
 if (!en3d) toast('L’île en 3D ne s’affiche pas sur cet appareil. Le reste fonctionne.');
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

@@ -104,9 +104,9 @@ layout(location=0) in vec3 p; uniform mat4 uSM,uM; void main(){ gl_Position=uSM*
   const FSD = `#version 300 es
 precision highp float; void main(){}`;
 
-  const SHPX = 1400, meshes = {}, etat = { R: 4.4, stade: 0, sick: 0, dort: false, stats: {}, obj: {} };
+  const SHPX = 1400, meshes = {}, etat = { R: 4.4, stade: 0, sick: 0, dort: false, stats: {}, obj: {}, lieux: {}, feu: 0 };
   const calmer = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pet = { x: 0, z: .6, a: 0, tx: 0, tz: .6, wait: 2, saut: 0, mange: 0, blink: 3, va: false };
+  const pet = { x: 0, z: .3, a: 0, tx: 0, tz: .3, wait: 2, saut: 0, mange: 0, blink: 3, va: false };
   let gl, cv, P1, PW, PD, shTex, shFb, cle = '', cleP = '', yaw = .35, vyaw = 0, inTop = 0, inBot = 0, W = 1, H = 1, VP = I();
   let actif = true, heure = null, pop = null, last = 0, glisse = false, cible = null;
   const t0 = performance.now();
@@ -153,6 +153,21 @@ precision highp float; void main(){}`;
     g.ball(0,.95*s,0, .52*s,.48*s,.52*s, ['#4fa355','#66b352','#3f9457'][i%3], { flat:1, sw:.22 }); g.ball(.2*s,1.32*s,.05, .32*s,.3*s,.32*s, '#7cc35c', { flat:1, sw:.22 });
   }
   function buisson(g, s) { g.ball(0,.18*s,0, .36*s,.28*s,.32*s, '#4fa355', { flat:1 }); g.ball(.28*s,.13*s,.1, .24*s,.2*s,.24*s, '#66b352', { flat:1 }); }
+  // le feu grandit à chaque jour de série, vite au début puis doucement
+  const taille3 = n => Math.min(1.15, Math.log(1+n)/Math.log(101)), FEU = { angle: 118, dist: .37 };
+  const place = (deg, d) => { const a = deg*Math.PI/180, r = d*bord(etat.R,a), x = Math.cos(a)*r, z = Math.sin(a)*r; return [x, haut(etat.R,x,z)-.02, z]; };
+  function foyer(g) {
+    const k = .8+.55*taille3(etat.feu);
+    g.at(S(k,k,k), h => {
+      for (let i = 0; i < 9; i++) { const a = i*.698; h.rock(Math.cos(a)*.42,.06,Math.sin(a)*.42, .13,.11,.13, '#9aa5a6'); }
+      for (let i = 0; i < 3; i++) h.cyl(0,.1,0, .06,.06,.7, '#5d3a26', { rz:Math.PI/2, ry:i*1.05, ox:.35 });
+      for (let i = 0; i < 6; i++) h.rock(Math.cos(i*2.4)*.2,.09,Math.sin(i*2.4)*.2, .07,.05,.07, '#8a4a35');
+      h.ball(0,.08,0, .17,.05,.17, '#ff6a2a', { em:.7, flat:1 });
+    });
+    const f = new Geo(); const langue = (x,z,r,h,c,rz=0) => f.at(chain(T(x,0,z),RZ(rz)), k => { k.cyl(0,0,0, r,r*.62,h*.28,c,{em:1,n:7}); k.cyl(0,h*.28,0, r*.55,r,h*.3,c,{em:1,n:7}); k.cyl(0,h*.58,0, 0,r*.55,h*.42,c,{em:1,n:7}); });
+    langue(0,-.04,.24,1,'#ff7a1f'); langue(.17,.03,.15,.68,'#ff9430',-.16); langue(-.18,.02,.15,.6,'#f55a1c',.18); langue(.02,.17,.14,.5,'#ffd447'); langue(-.03,-.2,.14,.62,'#ff9430');
+    mesh('flamme', f);
+  }
   const echelle = lv => .95+Math.min(.05*(lv-1), .25);
 
   function batir() {
@@ -176,6 +191,8 @@ precision highp float; void main(){}`;
         else poser(o.angle, .6, h => k === 1 ? buisson(h, 1.2) : arbre(h, .85+.12*k, i));
       }
     });
+    g.at(T(...place(FEU.angle, FEU.dist)), foyer);
+    for (const k in LIEUX) { const lv = etat.lieux[k]; if (lv) { const e = .82*(1+.04*Math.min(5, Math.max(0, lv-4))); g.at(chain(T(...place(LIEUX[k].angle, .4)), RY(.2), S(e,e,e)), h => LIEUX[k].dessin(h, Math.min(4, lv))); } }
     [[-30,1.05,0],[-125,1.2,1],[184,.95,2]].forEach(([a,s,r]) => poser(a, .79, h => palmier(h, s, r)));
     for (let i = 0; i < 70; i++) poser(q()*360, .2+q()*.5, h => { for (let k = -1; k < 2; k++) h.cyl(k*.05,0,0, .002,.02,.14+q()*.08, q()<.5?'#7cc35c':'#4c9a4a', { rz:-k*.3, n:3, sw:.2 }); });
     for (let i = 0; i < 12; i++) poser(q()*360, .84+q()*.1, h => h.rock(0,.02,0, .06+q()*.12,.05+q()*.07,.07+q()*.08, q()<.3?'#ff9b85':q()<.5?'#c9cfca':'#aab4b2'));
@@ -238,6 +255,7 @@ precision highp float; void main(){}`;
       const k = Math.min(1,Math.max(0,pop.t/.7)), e = k < 1 ? 1-Math.pow(2,-9*k)*Math.cos(k*9) : 1, sc = Math.max(.01, e)*echelle(etat.obj[o.id]||1);
       L.push(['pop', chain(T(x, o.eau ? 0 : haut(D,x,z)-.02, z), RY(o.eau ? -a : Math.PI/2-a), S(sc,sc,sc))]);
     }
+    if (etat.feu) { const k = taille3(etat.feu), [fx,fy,fz] = place(FEU.angle, FEU.dist), v = calmer ? 1 : 1+.09*Math.sin(t*9)+.06*Math.sin(t*14.3), l = .55+.75*k; L.push(['flamme', chain(T(fx,fy+.12,fz), RY(calmer ? 0 : t*.8), S(l,(.45+.95*k)*v,l))]); }
     const B = [1.15,1.3,1.5,1.65,1.8,1.9,2][Math.min(s,6)], saut = Math.abs(Math.sin(pet.saut*7))*Math.min(1,pet.saut)*.45;
     let base = chain(T(pet.x, y+saut, pet.z), RY(pet.a), S(B,B,B));
     if (s === 0) L.push(['corps', mul(base, RZ(Math.sin(t*2.2)*.07*(Math.sin(t*.7)>0?1:.2)+Math.sin(pet.saut*20)*.1*Math.min(1,pet.saut)))]);
@@ -287,7 +305,7 @@ precision highp float; void main(){}`;
     const versCam = () => { pet.a += angle(yaw-pet.a)*Math.min(1,dt*5); };
     if (etat.dort || pet.mange > 0 || pet.saut > 0) return versCam();
     if (pet.wait > 0) {
-      if ((pet.wait -= dt) <= 0) { const a = Math.random()*6.28, r = Math.random()*.3*etat.R; pet.tx = Math.cos(a)*r; pet.tz = Math.sin(a)*r; }
+      if ((pet.wait -= dt) <= 0) { const a = Math.random()*6.28, r = Math.random()*.18*etat.R; pet.tx = Math.cos(a)*r; pet.tz = Math.sin(a)*r; }
       return versCam();
     }
     const dx = pet.tx-pet.x, dz = pet.tz-pet.z, D = Math.hypot(dx,dz); if (D < .06) { pet.wait = 2.5+Math.random()*5; return; }
@@ -321,9 +339,9 @@ precision highp float; void main(){}`;
     },
     maj(e, idPop) {
       if (!gl) return; Object.assign(etat, e);
-      etat.R = Math.min(6.6, 4.3+.12*Object.keys(etat.obj).length+.12*etat.stade);
+      etat.R = Math.min(7, 4.5+.11*Object.keys(etat.obj).length+.12*etat.stade+.13*Object.values(etat.lieux).filter(Boolean).length);
       if (idPop) { pop = { id: idPop, t: calmer ? 1.39 : -.35 }; const g = new Geo(); OBJETS.find(o => o.id === idPop).dessin(g); mesh('pop', g); }
-      const c = JSON.stringify([etat.obj, etat.R]), p = JSON.stringify([etat.stade, etat.stats]);
+      const c = JSON.stringify([etat.obj, etat.R, etat.lieux, etat.feu]), p = JSON.stringify([etat.stade, etat.stats]);
       if (c !== cle || idPop) { cle = c; batir(); } if (p !== cleP) { cleP = p; creer(); }
     },
     position() { const y = haut(etat.R,pet.x,pet.z)+.75, m = VP, w = m[3]*pet.x+m[7]*y+m[11]*pet.z+m[15], q = app(m,[pet.x,y,pet.z]); return { x: (q[0]/w*.5+.5)*W, y: (.5-q[1]/w*.5)*H }; },

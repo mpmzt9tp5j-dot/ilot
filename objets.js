@@ -85,10 +85,11 @@ const OBJETS = [
       g.cyl(x, 0, z, .012, .018, h, '#4f9a45', { sw: .3 }); g.ball(x, h + .03, z, .1, .06, .1, c[i % 5], { flat: 1, sw: .3 }); g.ball(x, h + .08, z, .04, .03, .04, '#f7b52c', { sw: .3 });
     }
   } },
-  { id: 'feu', nom: 'Feu de camp', stat: 'joie', prix: 190, gain: 5, stade: 2, angle: 140, dist: .6, dessin(g) {
-    for (let i = 0; i < 8; i++) { const a = i * .785; g.rock(Math.cos(a) * .42, .06, Math.sin(a) * .42, .13, .11, .13, PIERRE); }
-    for (let i = 0; i < 3; i++) g.cyl(0, .1, 0, .06, .06, .7, BOIS2, { rz: Math.PI / 2, ry: i * 1.05, ox: .35 });
-    g.cyl(0, .12, 0, 0, .22, .62, '#ff7a1f', { em: 1, sw: .8, n: 6 }); g.cyl(.06, .12, .05, 0, .13, .4, '#ffd447', { em: 1, sw: .8, n: 6 });
+  { id: 'feu', nom: 'Balançoire', stat: 'joie', prix: 190, gain: 5, stade: 2, angle: 140, dist: .6, dessin(g) {
+    for (const x of [-.7, .7]) for (const s of [-1, 1]) g.cyl(x, 0, s * .4, .05, .06, 1.6, BOIS, { rx: -s * .25 });
+    g.cyl(0, 1.52, 0, .05, .05, 1.6, BOIS2, { rz: Math.PI / 2, ox: .8 });
+    for (const x of [-.24, .24]) g.cyl(x, .48, .12, .015, .015, 1.05, CREME, { rx: -.12 });
+    g.box(0, .43, .12, .62, .07, .28, '#5cc4c0');
   } },
   { id: 'lanternes', nom: 'Lanternes', stat: 'joie', prix: 480, gain: 11, stade: 3, angle: -138, dist: .6, dessin(g) {
     for (const x of [-.8, .8]) g.cyl(x, 0, 0, .05, .07, 1.7, BOIS);
@@ -97,3 +98,43 @@ const OBJETS = [
     for (let i = 0; i < 4; i++) { const x = -.54 + i * .36; g.ball(x, fil(x) - .17, 0, .14, .17, .14, c[i], { em: .9 }); }
   } },
 ];
+
+/* Lieux de l'île : chaque domaine construit le sien avec les points gagnés dedans.
+   dessin(g, n) : n = niveau visible, de 1 à 4 ; chaque niveau s'ajoute au précédent */
+const LIEUX = {
+  sport: { nom: 'Terrain d’entraînement', angle: -24, dessin(g, n) {
+    g.box(0, 0, 0, 1.7, .07, 1.3, '#3f78b5'); g.box(0, .02, 0, 1.4, .07, 1, '#d9574a');
+    const halt = (x, y, z, k) => { g.cyl(x, y, z, .03, .03, .5 * k, '#59666a', { rz: Math.PI / 2, ox: .25 * k }); for (const s of [-1, 1]) g.cyl(x + s * .25 * k, y, z, .11 * k, .11 * k, .1, '#33424a', { rz: Math.PI / 2, ox: .05, n: 8 }); };
+    halt(.35, .2, .4, 1);
+    if (n > 1) { for (const x of [-.65, .25]) g.cyl(x, 0, -.4, .05, .06, 1.7, '#59666a'); g.cyl(-.2, 1.65, -.4, .04, .04, 1.05, '#f2b632', { rz: Math.PI / 2, ox: .525 }); }
+    if (n > 2) { g.box(-.35, .24, .2, .34, .09, .85, '#33424a'); for (const z of [-.1, .5]) g.box(-.35, .07, z, .26, .18, .08, '#59666a'); g.box(.62, .07, -.3, .3, .3, .6, BOIS); halt(.62, .44, -.45, .7); halt(.62, .44, -.15, .7); }
+    if (n > 3) { g.cyl(.78, 0, .55, .03, .04, 1.9, CREME); g.tri([.78, 1.85, .55], [.78, 1.4, .55], [1.35, 1.62, .55], '#f2b632'); g.cyl(-.78, 0, .55, .16, .2, .3, PIERRE); g.cyl(-.78, .3, .55, .16, .05, .28, '#f2b632', { n: 9 }); }
+  } },
+  repas: { nom: 'Cuisine', angle: -68, dessin(g, n) {
+    g.box(0, 0, .3, 1.2, .5, .42, BOIS); g.box(0, .5, .3, 1.32, .08, .54, CREME);
+    g.box(-.35, .58, .32, .36, .03, .24, BOIS2); g.ball(-.4, .66, .32, .07, .07, .07, ROUGE, { flat: 1 }); g.ball(-.25, .65, .36, .09, .05, .05, '#5fae46', { flat: 1 }); g.cyl(.32, .58, .3, .17, .15, .2, '#59666a', { n: 10 }); g.cyl(.32, .78, .3, .03, .18, .06, '#33424a', { n: 10 });
+    if (n > 1) { g.box(.1, 0, -.45, 1, .5, .7, '#b9674a'); g.ball(.1, .5, -.45, .5, .46, .38, '#cf7d5c', { flat: 1 }); g.box(.1, .5, -.1, .34, .22, .08, '#ffb347', { em: 1 }); g.box(.4, .7, -.6, .2, .75, .2, '#a2573d'); }
+    if (n > 2) { for (const x of [-.78, .78]) g.cyl(x, 0, .62, .04, .05, 1.35, BOIS2); for (let i = 0; i < 6; i++) g.box(-.68 + i * .272, 1.38, .3, .272, .05, .95, i % 2 ? CREME : '#2f9158', { rx: .22 }); }
+    if (n > 3) { g.cyl(-.75, 0, -.45, .04, .1, .42, BOIS2); g.cyl(-.75, .42, -.45, .36, .36, .05, CREME, { n: 10 }); g.ball(-.75, .55, -.45, .15, .09, .15, '#f08030', { flat: 1 }); for (let i = 0; i < 5; i++) g.ball(-.6 + i * .3, 1.2, .78, .06, .07, .06, i % 2 ? '#ffd447' : '#ff9257', { em: .9 }); }
+  } },
+  maison: { nom: 'Cabane', angle: 22, dessin(g, n) {
+    if (n < 2) { g.cyl(0, 0, 0, .04, .72, 1.05, '#f0b447', { n: 6 }); g.tri([-.2, .02, .66], [.2, .02, .66], [0, .62, .32], '#6b4226'); g.box(.7, 0, .35, .3, .2, .25, BOIS); return; }
+    g.box(0, 0, 0, 1.2, .1, 1.1, PIERRE); g.box(0, .1, 0, 1, .75, .85, '#e8c48f'); g.box(-.18, .1, .43, .26, .52, .04, BOIS2); g.box(.25, .38, .43, .26, .24, .04, '#ffe28a', { em: .8 });
+    g.cyl(0, .85, 0, .06, .95, .55, '#c98208', { n: 4, ry: Math.PI / 4 });
+    if (n > 2) { g.box(.32, .95, -.2, .18, .55, .18, PIERRE); g.box(-.05, .03, .72, .95, .08, .42, BOIS); for (const x of [-.48, .38]) g.cyl(x, .1, .88, .035, .035, .62, BOIS2); g.box(-.05, .72, .72, 1.05, .05, .5, '#e39a1d', { rx: .2 }); }
+    if (n > 3) { g.box(-.82, .05, -.05, .55, .6, .65, '#d9b07a'); g.cyl(-.82, .65, -.05, .05, .58, .35, '#c98208', { n: 4, ry: Math.PI / 4 }); for (let i = 0; i < 4; i++) g.box(.72, 0, -.35 + i * .3, .06, .34, .09, CREME); g.box(.72, .2, .1, .04, .06, 1.05, CREME); g.ball(.66, .12, .72, .15, .13, .15, '#ff7da6', { flat: 1 }); }
+  } },
+  focus: { nom: 'Bibliothèque', angle: -150, dessin(g, n) {
+    const etagere = x => { g.box(x, 0, -.35, .75, 1.25, .3, BOIS2); const c = ['#4f7bea', '#e2703a', '#3fa66b', '#8a5bd1', '#f2b632', '#cf4f92']; for (let i = 0; i < 3; i++) for (let k = 0; k < 6; k++) g.box(x - .27 + k * .108, .14 + i * .38, -.21, .09, .23 + (k * 7 + i) % 3 * .03, .1, c[(k + i * 2) % 6]); };
+    g.box(0, .38, .35, .9, .06, .5, BOIS); for (const x of [-.38, .38]) g.box(x, 0, .35, .07, .38, .42, BOIS2);
+    for (const s of [-1, 1]) g.box(-.08 + s * .1, .45, .38, .2, .03, .26, CREME, { rz: s * .15 }); g.cyl(.32, .44, .25, .02, .06, .28, '#4469d8'); g.ball(.32, .76, .25, .09, .08, .09, '#ffe28a', { em: 1 });
+    if (n > 1) etagere(-.4); if (n > 2) { etagere(.4); g.box(0, 1.25, -.33, 1.75, .09, .5, '#3b5ba9'); }
+    if (n > 3) { for (const x of [-.8, .8]) g.cyl(x, 0, .62, .05, .06, 1.42, CREME, { n: 8 }); g.box(0, 1.4, .12, 1.8, .08, 1.3, CREME); g.cyl(0, 1.48, .1, .08, 1.15, .5, '#3b5ba9', { n: 4, ry: Math.PI / 4 }); g.ball(0, 2.04, .1, .11, .11, .11, '#f2b632'); }
+  } },
+  autre: { nom: 'Kiosque', angle: 170, dessin(g, n) {
+    g.cyl(0, 0, 0, .72, .8, .14, CREME, { n: 8 }); g.box(0, .14, .1, .7, .2, .24, '#cf4f92'); g.box(0, .34, .1, .8, .05, .3, CREME);
+    if (n > 1) for (let i = 0; i < 6; i++) { const a = i * 1.047; g.cyl(Math.cos(a) * .62, .14, Math.sin(a) * .62, .04, .05, 1.05, '#fffaf0'); }
+    if (n > 2) { g.cyl(0, 1.18, 0, .74, .8, .08, CREME, { n: 8 }); g.cyl(0, 1.26, 0, .05, .86, .5, '#cf4f92', { n: 8 }); g.ball(0, 1.8, 0, .09, .09, .09, '#f2b632'); }
+    if (n > 3) { for (let i = 0; i < 6; i++) { const a = i * 1.047 + .52; g.ball(Math.cos(a) * .72, 1.08, Math.sin(a) * .72, .07, .09, .07, ['#ffd447', '#7fe0c8', '#ff8fb3'][i % 3], { em: .9 }); } for (let i = 0; i < 9; i++) { const a = i * .7; g.ball(Math.cos(a) * .92, .1, Math.sin(a) * .92, .1, .1, .1, ['#ff7da6', '#ffd23e', '#ffffff'][i % 3], { flat: 1 }); } }
+  } },
+};
